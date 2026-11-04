@@ -52,9 +52,10 @@ favorite_cars = [
 ]
 
 for car in favorite_cars:
-    message = str(car['make']) + ' ' + str(car['model'])
     try:
-        if float(str(car['price'])) >= 100000.00:
-            print(f"{message:<50}{car['price']}")
+        if car['price'] >= 100000.00:
+            print(f"{f"{car['make']} {car['model']}":<50}{car['price']}")
     except TypeError as e:
-        print(f"{message:<50}Price Unknown") 
+        print(f"TypeError: {e}") 
+    except KeyError as e:
+        print(f"KeyError: {e}") 
