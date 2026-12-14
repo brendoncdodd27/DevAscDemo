@@ -4,6 +4,7 @@ import argparse
 import getpass
 import os
 import sys
+import urllib3
 
 def parse_args():
     parser = argparse.ArgumentParser(
@@ -49,6 +50,7 @@ def main():
     if args.tlsverify:
         print("TLS certificate verification enabled.")
     else:
+        urllib3.disable_warnings(urllib3.exceptions.InsecureRequestWarning)
         print("Skipping TLS certificate verification.")
 
     return 0
