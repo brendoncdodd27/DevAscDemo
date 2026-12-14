@@ -18,7 +18,12 @@ def parse_args():
         action="store_true",
         help="Use TLS certificate verification, otherwise skip it (lab use only)",
     )
-    return parser.parse_args()
+    args = parser.parse_args()
+
+    if not args.tlsverify:
+        urllib3.disable_warnings(urllib3.exceptions.InsecureRequestWarning)
+
+    return args
 
 
 def resolve_password():
@@ -50,7 +55,6 @@ def main():
     if args.tlsverify:
         print("TLS certificate verification enabled.")
     else:
-        urllib3.disable_warnings(urllib3.exceptions.InsecureRequestWarning)
         print("Skipping TLS certificate verification.")
 
     return 0

@@ -3,3 +3,4 @@ output*
 __pycache__/
 .apikeys
 *tokens*
+.venv/*

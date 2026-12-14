@@ -91,6 +91,7 @@ def main():
         access_token, refresh_token = authenticate(args.host, args.username, password, '', '', verify=args.tlsverify)
     except Exception as e:
         print(f"\tException raised. {e}")
+    print(f"Tokens:\n\tAccess Token: {access_token}\n\tRefresh Token: {refresh_token}")
 
     return 0
 
