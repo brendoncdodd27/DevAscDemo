@@ -1,72 +1,90 @@
 #!/bin/python3
 
-
-import argparse
-import getpass
-import json
-import os
 import sys
-
 import requests
-import urllib3
+import ../../tools
 
-urllib3.disable_warnings(urllib3.exceptions.InsecureRequestWarning)
+def refresh_existing_tokens(host, port, access_token, refresh_token, verify=True):
+    url = f"{host}:{port}/api/fmc_platform/v1/auth/refreshtoken"
+    headers = {
+            "X-auth-access-token": access_token,
+            "X-auth-refresh-token": refresh_token
+    }
 
-def parse_args():
-    parser = argparse.ArgumentParser(
-        description="Connect to a network device with -u <username> -h <host> [-p <port>]"
-    )
-    parser.add_argument("-h", "--host", required=True, help="Device hostname or IP address")
-    parser.add_argument("-u", "--username", required=True, help="Login username")
-    parser.add_argument("-p", "--port", type=int, default=443, help="HTTPS port (default: 443)")
-    parser.add_argument(
-        "--insecure",
-        action="store_true",
-        help="Skip TLS certificate verification (lab use only)",
-    )
-    return parser.parse_args()
-
-
-def resolve_password():
-    """Prefer the CLI value, then an env var, then a hidden prompt."""
-    env_password = os.environ.get("DEVICE_PASSWORD")
-    if env_password:
-        return env_password
-    return getpass.getpass("Password: ")
-
-
-def fetch_interfaces(host, port, username, password, verify):
-    url = f"https://{host}:{port}/restconf/data/ietf-interfaces:interfaces"
-    headers = {"Accept": "application/yang-data+json"}
-    response = requests.get(
-        url,
-        auth=(username, password),
-        headers=headers,
-        verify=verify,
-        timeout=10,
+    response = requests.post(
+            url,
+            headers=headers,
+            verify=verify,
     )
     response.raise_for_status()
-    return response.json()
 
+    access_token = response.headers.get("X-auth-access-token")
+    refresh_token = response.headers.get("X-auth-refresh-token")
+
+    return access_token, refresh_token
+
+def initial_auth(host, username, password, port=443, verify=True):
+    url = f"{host}:{port}/api/fmc_platform/v1/auth/generatetoken"
+    response = requests.post(
+            url,
+            auth=(username, password),
+            verify=verify,
+    )
+    response.raise_for_status()
+
+    access_token = response.headers.get("X-auth-access-token")
+    refresh_token = response.headers.get("X-auth-refresh-token")
+
+    print(response.headers)
+
+    return access_token, refresh_token
+
+def get_tokens_from_file(tokensfilename = "tokens"):
+    access_token = ''
+    refresh_token = ''
+    try:
+        with open(tokensfilename, "r") as tokensfile:
+            for line in tokensfile.readlines():
+                line = line.split()
+                if line[0] == "access-token":
+                    access_token = line[1]
+                if line[0] == "refresh-token":
+                    refresh_token = line[1]
+    except FileNotFoundError as e:
+        return '', ''
+
+    return access_token, refresh_token
+
+def write_tokens_to_file(access_token, refresh_token, tokensfilename = "tokens"):
+    with open(tokensfilename, "w") as tokensfile:
+        tokensfile.write(f"access-token {access_token}\n")
+        tokensfile.write(f"refresh-token {refresh_token}\n")
+
+def authenticate(host, username, password, access_token='', refresh_token='', port=443, verify=True):
+    if access_token and refresh_token:
+        access_token, refresh_token = refresh_existing_tokens(host, port, access_token, refresh_token, verify)
+        if access_token and refresh_token:
+            return access_token, refresh_token
+    return initial_auth(host, username, password, port=port, verify=verify)
 
 def main():
-    args = parse_args()
-    password = resolve_password()
+    args = tools.parse_args()
+    password = tools.resolve_password()
+    access_token, refresh_token = get_tokens_from_file()
 
+    if access_token and refresh_token:
+        print("Got tokens from file.")
+        print(f"Tokens:\n\tAccess Token: {access_token}\n\tRefresh Token: {refresh_token}")
+    
+    print("Authenticating.")
     try:
-        data = fetch_interfaces(
-            args.host, args.port, args.username, password, verify=not args.insecure
-        )
-    except requests.exceptions.HTTPError as err:
-        print(f"HTTP error: {err}", file=sys.stderr)
-        return 1
-    except requests.exceptions.RequestException as err:
-        print(f"Connection failed: {err}", file=sys.stderr)
-        return 1
+        access_token, refresh_token = authenticate(args.host, args.username, password, access_token, refresh_token, verify=args.tlsverify)
+    except Exception as e:
+        print(f"\tException raised. {e}")
+    print(f"Tokens:\n\tAccess Token: {access_token}\n\tRefresh Token: {refresh_token}")
 
-    print(json.dumps(data, indent=2))
     return 0
-
 
 if __name__ == "__main__":
     sys.exit(main())
+
