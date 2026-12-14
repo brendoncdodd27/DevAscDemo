@@ -1,11 +1,14 @@
 #!/bin/python3
 
+from typing import Tuple
 import sys
 import requests
-import ../../tools
 
-def refresh_existing_tokens(host, port, access_token, refresh_token, verify=True):
-    url = f"{host}:{port}/api/fmc_platform/v1/auth/refreshtoken"
+sys.path.append("../..")
+import tools
+
+def refresh_existing_tokens(host, port, access_token, refresh_token, verify=True) -> Tuple[str, str]:
+    url = f"https://{host}:{port}/api/fmc_platform/v1/auth/refreshtoken"
     headers = {
             "X-auth-access-token": access_token,
             "X-auth-refresh-token": refresh_token
@@ -18,13 +21,13 @@ def refresh_existing_tokens(host, port, access_token, refresh_token, verify=True
     )
     response.raise_for_status()
 
-    access_token = response.headers.get("X-auth-access-token")
-    refresh_token = response.headers.get("X-auth-refresh-token")
+    access_token = response.headers.get('X-auth-access-token', '')
+    refresh_token = response.headers.get('X-auth-refresh-token', '')
 
     return access_token, refresh_token
 
-def initial_auth(host, username, password, port=443, verify=True):
-    url = f"{host}:{port}/api/fmc_platform/v1/auth/generatetoken"
+def basic_auth(host, username, password, port=443, verify=True) -> Tuple[str, str]:
+    url = f"https://{host}:{port}/api/fmc_platform/v1/auth/generatetoken"
     response = requests.post(
             url,
             auth=(username, password),
@@ -32,10 +35,8 @@ def initial_auth(host, username, password, port=443, verify=True):
     )
     response.raise_for_status()
 
-    access_token = response.headers.get("X-auth-access-token")
-    refresh_token = response.headers.get("X-auth-refresh-token")
-
-    print(response.headers)
+    access_token = response.headers.get('X-auth-access-token', '')
+    refresh_token = response.headers.get('X-auth-refresh-token', '')
 
     return access_token, refresh_token
 
@@ -45,12 +46,12 @@ def get_tokens_from_file(tokensfilename = "tokens"):
     try:
         with open(tokensfilename, "r") as tokensfile:
             for line in tokensfile.readlines():
-                line = line.split()
+                line = line.rstrip('\n').split()
                 if line[0] == "access-token":
                     access_token = line[1]
                 if line[0] == "refresh-token":
                     refresh_token = line[1]
-    except FileNotFoundError as e:
+    except FileNotFoundError:
         return '', ''
 
     return access_token, refresh_token
@@ -60,12 +61,13 @@ def write_tokens_to_file(access_token, refresh_token, tokensfilename = "tokens")
         tokensfile.write(f"access-token {access_token}\n")
         tokensfile.write(f"refresh-token {refresh_token}\n")
 
-def authenticate(host, username, password, access_token='', refresh_token='', port=443, verify=True):
+def authenticate(host, username, password, access_token='', refresh_token='', port=443, verify=True) -> Tuple[str, str]:
     if access_token and refresh_token:
         access_token, refresh_token = refresh_existing_tokens(host, port, access_token, refresh_token, verify)
-        if access_token and refresh_token:
-            return access_token, refresh_token
-    return initial_auth(host, username, password, port=port, verify=verify)
+    else:
+        access_token, refresh_token = basic_auth(host, username, password, port=port, verify=verify)
+    write_tokens_to_file(access_token, refresh_token)
+    return access_token, refresh_token
 
 def main():
     args = tools.parse_args()
@@ -81,7 +83,14 @@ def main():
         access_token, refresh_token = authenticate(args.host, args.username, password, access_token, refresh_token, verify=args.tlsverify)
     except Exception as e:
         print(f"\tException raised. {e}")
+        access_token, refresh_token = '', ''
     print(f"Tokens:\n\tAccess Token: {access_token}\n\tRefresh Token: {refresh_token}")
+
+    print("Explicitly authenticating with Basic Auth, even if we have tokens.")
+    try:
+        access_token, refresh_token = authenticate(args.host, args.username, password, '', '', verify=args.tlsverify)
+    except Exception as e:
+        print(f"\tException raised. {e}")
 
     return 0
 
