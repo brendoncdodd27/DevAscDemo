@@ -1,9 +1,11 @@
 #!/usr/bin/env python3
 
-import fmcapi
 import json
 import sys
 from getpass import getpass
+
+import fmcapi
+
 
 def main():
     host = "fmcrestapisandbox.cisco.com"
@@ -56,7 +58,7 @@ def main():
                  print("\nInterface Groups:")
                  print(json.dumps(group_list, indent=2))
     except Exception as e:
-        print(f"ERROR: {str(e)}")
+        print(f"ERROR: {e!s}")
         sys.exit(1)
 
 if __name__ == '__main__':

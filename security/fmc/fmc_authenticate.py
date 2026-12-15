@@ -1,16 +1,17 @@
 #!/bin/python3
 
-from typing import Tuple
 import sys
-import requests
 
 sys.path.append("../..")
+
+import requests
+
 import tools
 
 
 def refresh_existing_tokens(
     host, port, access_token, refresh_token, verify=True
-) -> Tuple[str, str]:
+) -> tuple[str, str]:
     url = f"https://{host}:{port}/api/fmc_platform/v1/auth/refreshtoken"
     headers = {
         "X-auth-access-token": access_token,
@@ -30,7 +31,9 @@ def refresh_existing_tokens(
     return access_token, refresh_token
 
 
-def basic_auth(host, username, password, port=443, verify=True) -> Tuple[str, str]:
+def basic_auth(
+    host, username, password, port=443, verify=True
+) -> tuple[str, str]:
     url = f"https://{host}:{port}/api/fmc_platform/v1/auth/generatetoken"
     response = requests.post(
         url,
@@ -50,7 +53,7 @@ def get_tokens_from_file(tokensfilename="tokens"):
     refresh_token = ""
     try:
         with open(tokensfilename, "r") as tokensfile:
-            for line in tokensfile.readlines():
+            for line in tokensfile:
                 line = line.rstrip("\n").split()
                 if line[0] == "access-token":
                     access_token = line[1]
@@ -69,8 +72,14 @@ def write_tokens_to_file(access_token, refresh_token, tokensfilename="tokens"):
 
 
 def authenticate(
-    host, username, password, access_token="", refresh_token="", port=443, verify=True
-) -> Tuple[str, str]:
+    host,
+    username,
+    password,
+    access_token="",
+    refresh_token="",
+    port=443,
+    verify=True,
+) -> tuple[str, str]:
     if access_token and refresh_token:
         access_token, refresh_token = refresh_existing_tokens(
             host, port, access_token, refresh_token, verify
@@ -104,19 +113,23 @@ def main():
             refresh_token,
             verify=args.tlsverify,
         )
-    except Exception as e:
+    except requests.HTTPError as e:
         print(f"\tException raised. {e}")
         access_token, refresh_token = "", ""
-    print(f"Tokens:\n\tAccess Token: {access_token}\n\tRefresh Token: {refresh_token}")
+    print(
+        f"Tokens:\n\tAccess Token: {access_token}\n\tRefresh Token: {refresh_token}"
+    )
 
     print("Explicitly authenticating with Basic Auth, even if we have tokens.")
     try:
         access_token, refresh_token = authenticate(
             args.host, args.username, password, "", "", verify=args.tlsverify
         )
-    except Exception as e:
+    except requests.HTTPError as e:
         print(f"\tException raised. {e}")
-    print(f"Tokens:\n\tAccess Token: {access_token}\n\tRefresh Token: {refresh_token}")
+    print(
+        f"Tokens:\n\tAccess Token: {access_token}\n\tRefresh Token: {refresh_token}"
+    )
 
     return 0
 
