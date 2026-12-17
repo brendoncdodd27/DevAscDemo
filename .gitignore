@@ -4,3 +4,5 @@ __pycache__/
 .apikeys
 *tokens*
 .venv/*
+docker/nginx-docker-config/nginx-cache/*
+'docker/nginx-docker-config/nginx-pid/*
